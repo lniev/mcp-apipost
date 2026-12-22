@@ -1,9 +1,13 @@
 #!/usr/bin/env node
 
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { validateEnv } from './config/index.js';
+import { createServer } from './server.js';
+import { initWorkspace } from './workspace/index.js';
 import { EDITORS, findEditor, isEditorInstalled, removeEditorConfig, writeEditorConfig } from './setup/editors.js';
 import { applyGlobalConfig, getConfigPath, removeGlobalConfig, saveGlobalConfig } from './setup/global-config.js';
 import { closeReadline, confirmDanger, confirmStartTest, runInteractiveSetup } from './setup/interactive.js';
@@ -177,11 +181,6 @@ async function cmdRemove(force: boolean): Promise<void> {
 }
 
 async function cmdStart(): Promise<void> {
-  const { StdioServerTransport } = await import('@modelcontextprotocol/sdk/server/stdio.js');
-  const { validateEnv } = await import('./config/index.js');
-  const { createServer } = await import('./server.js');
-  const { initWorkspace } = await import('./workspace/index.js');
-
   validateEnv();
 
   const mainStartTime = Date.now();
