@@ -15,6 +15,7 @@ vi.mock('axios', () => ({
 
 import {
   apiRequest,
+  getApiClient,
   createApi,
   createFolder,
   deleteApis,
@@ -32,6 +33,11 @@ beforeEach(() => {
 });
 
 describe('apiRequest', () => {
+  it('客户端配置有限的 HTTP 请求超时', () => {
+    getApiClient();
+    expect(axiosMocks.create).toHaveBeenCalledWith(expect.objectContaining({ timeout: 15_000 }));
+  });
+
   it('GET 成功返回 data', async () => {
     axiosMocks.instance.get.mockResolvedValue({ data: { code: 0, data: { hello: 'world' } } });
 
