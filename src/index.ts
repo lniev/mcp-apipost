@@ -22,16 +22,6 @@ async function main() {
         console.error(`🔗 连接到: ${APIPOST_HOST}`);
         console.error(`🔐 Token: ${APIPOST_TOKEN?.substring(0, 8)}...`);
 
-        // 预初始化工作空间以提高首次调用速度（在MCP连接前完成，避免日志重复）
-        try {
-            console.error('🔄 预初始化工作空间...');
-            await initWorkspace(mainStartTime);
-            console.error('✨ 工作空间预初始化完成');
-        } catch (error) {
-            console.error('⚠️ 工作空间预初始化失败，将在首次调用时重试:', error instanceof Error ? error.message : String(error));
-            // 不阻止服务器启动，在工具调用时再尝试初始化
-        }
-
         const server = createServer();
         const transport = new StdioServerTransport();
         await server.connect(transport);
@@ -40,6 +30,13 @@ async function main() {
         console.error('📊 可用工具: apipost_create_folder, apipost_smart_create, apipost_list, apipost_update, apipost_delete');
         console.error('📈 等待工具调用...');
         console.error('='.repeat(50));
+
+        console.error('🔄 后台预初始化工作空间...');
+        initWorkspace(mainStartTime)
+            .then(() => console.error('✨ 工作空间预初始化完成'))
+            .catch((error) =>
+                console.error('⚠️ 工作空间预初始化失败，将在首次调用时重试:', error instanceof Error ? error.message : String(error)),
+            );
     } catch (error) {
         console.error('❌ 启动失败:', error);
         process.exit(1);

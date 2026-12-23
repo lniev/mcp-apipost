@@ -216,11 +216,6 @@ export function buildBodySection(bodyParams: ApiField[] | undefined): BodySectio
     // 构建 JSON Schema，包含 properties 和 required
     const schema = buildJsonSchema(expandedFields);
 
-    // 调试日志
-    console.log('buildBodySection - bodyParams:', JSON.stringify(bodyParams));
-    console.log('buildBodySection - expandedFields:', JSON.stringify(expandedFields));
-    console.log('buildBodySection - schema:', JSON.stringify(schema, null, 2));
-
     return {
         mode: hasBody ? 'json' : 'none',
         parameter: [],

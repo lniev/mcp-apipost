@@ -1,16 +1,24 @@
 import { createInterface } from 'node:readline';
+import type { Interface } from 'node:readline';
 
-const rl = createInterface({ input: process.stdin, output: process.stdout });
+let rl: Interface | null = null;
+
+function getReadline(): Interface {
+  if (!rl) {
+    rl = createInterface({ input: process.stdin, output: process.stdout });
+  }
+  return rl;
+}
 
 function question(prompt: string): Promise<string> {
   return new Promise((resolve) => {
-    rl.question(prompt, (answer) => resolve(answer.trim()));
+    getReadline().question(prompt, (answer) => resolve(answer.trim()));
   });
 }
 
 function questionWithDefault(prompt: string, defaultValue: string): Promise<string> {
   return new Promise((resolve) => {
-    rl.question(prompt, (answer) => {
+    getReadline().question(prompt, (answer) => {
       const trimmed = answer.trim();
       resolve(trimmed || defaultValue);
     });
@@ -34,7 +42,7 @@ function selectMultiple(prompt: string, options: string[]): Promise<string[]> {
     const onLine = (line: string) => {
       const input = line.trim().toLowerCase();
       if (input === '') {
-        rl.removeListener('line', onLine);
+        getReadline().removeListener('line', onLine);
         const result = [...selected].sort().map((i) => options[i]);
         resolve(result.length > 0 ? result : options);
         return;
@@ -62,13 +70,13 @@ function selectMultiple(prompt: string, options: string[]): Promise<string[]> {
       render();
     };
 
-    rl.on('line', onLine);
+    getReadline().on('line', onLine);
   });
 }
 
 function confirm(prompt: string): Promise<boolean> {
   return new Promise((resolve) => {
-    rl.question(prompt, (answer) => {
+    getReadline().question(prompt, (answer) => {
       const trimmed = answer.trim().toLowerCase();
       resolve(trimmed === '' || trimmed === 'y' || trimmed === 'yes');
     });
@@ -140,11 +148,12 @@ export async function confirmStartTest(): Promise<boolean> {
 
 export async function confirmDanger(prompt: string): Promise<boolean> {
   return new Promise((resolve) => {
+    const readline = getReadline();
     // stdin EOF（非 TTY / 管道输入）时 readline 触发 close 而 question 回调不执行，兜底按“取消”处理避免挂起
     const onClose = () => resolve(false);
-    rl.once('close', onClose);
-    rl.question(prompt, (answer) => {
-      rl.removeListener('close', onClose);
+    readline.once('close', onClose);
+    readline.question(prompt, (answer) => {
+      readline.removeListener('close', onClose);
       const trimmed = answer.trim().toLowerCase();
       resolve(trimmed === 'y' || trimmed === 'yes');
     });
@@ -152,5 +161,8 @@ export async function confirmDanger(prompt: string): Promise<boolean> {
 }
 
 export function closeReadline(): void {
-  rl.close();
+  if (rl) {
+    rl.close();
+    rl = null;
+  }
 }

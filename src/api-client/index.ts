@@ -13,6 +13,7 @@ export function getApiClient(): AxiosInstance {
     if (!apiClient) {
         apiClient = axios.create({
             baseURL: APIPOST_HOST,
+            timeout: 15_000,
             headers: {
                 'Api-Token': APIPOST_TOKEN,
                 'Content-Type': 'application/json'

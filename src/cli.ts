@@ -188,17 +188,6 @@ async function cmdStart(): Promise<void> {
   console.error('='.repeat(50));
   console.error('🚀 ApiPost MCP 启动中...');
 
-  try {
-    console.error('🔄 预初始化工作空间...');
-    await initWorkspace(mainStartTime);
-    console.error('✨ 工作空间预初始化完成');
-  } catch (error) {
-    console.error(
-      '⚠️ 工作空间预初始化失败，将在首次调用时重试:',
-      error instanceof Error ? error.message : String(error),
-    );
-  }
-
   const server = createServer();
   const transport = new StdioServerTransport();
   await server.connect(transport);
@@ -207,6 +196,16 @@ async function cmdStart(): Promise<void> {
   console.error('📊 可用工具: apipost_create_folder, apipost_smart_create, apipost_list, apipost_update, apipost_delete');
   console.error('📈 等待工具调用...');
   console.error('='.repeat(50));
+
+  console.error('🔄 后台预初始化工作空间...');
+  initWorkspace(mainStartTime)
+    .then(() => console.error('✨ 工作空间预初始化完成'))
+    .catch((error) =>
+      console.error(
+        '⚠️ 工作空间预初始化失败，将在首次调用时重试:',
+        error instanceof Error ? error.message : String(error),
+      ),
+    );
 }
 
 async function main(): Promise<void> {
