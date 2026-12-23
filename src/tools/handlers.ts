@@ -43,7 +43,7 @@ import {
 import {
   getCurrentWorkspace,
   initWorkspace,
-  isWorkspaceInitialized,
+  getWorkspaceState,
   switchWorkspace,
 } from "../workspace/index.js";
 
@@ -58,10 +58,12 @@ function generateId(): string {
   return (Date.now() + Math.floor(Math.random() * 10000)).toString(16);
 }
 
-// ============ 确保工作空间已初始化 ============
-async function ensureWorkspace(startTime?: number): Promise<void> {
-  if (!isWorkspaceInitialized()) {
-    await initWorkspace(startTime);
+function workspaceStatusText(): string {
+  switch (getWorkspaceState()) {
+    case "initializing": return "⏳ 工作空间正在初始化";
+    case "failed": return "❌ 工作空间初始化失败，下次调用将重试";
+    case "ready": return "✅ 工作空间可用";
+    default: return "工作空间尚未初始化，下次调用将初始化";
   }
 }
 
@@ -112,7 +114,7 @@ export const handleTestConnection: ToolHandler = async (_args) => {
 🏢 当前工作空间:
 ${connectionInfo.workspace ? `• 团队: ${connectionInfo.workspace.team_name}
 • 项目: ${connectionInfo.workspace.project_name}
-• 项目ID: ${connectionInfo.workspace.project_id}` : "• 工作空间未初始化"}
+• 项目ID: ${connectionInfo.workspace.project_id}` : `• ${workspaceStatusText()}`}
 
 🔧 环境配置:
 • Token配置: ${connectionInfo.environment.token_configured ? "✅ 已配置" : "❌ 未配置"}
@@ -129,7 +131,7 @@ ${connectionInfo.workspace ? `• 团队: ${connectionInfo.workspace.team_name}
 
 ⏰ 测试时间: ${connectionInfo.test_time}
 
-🎯 MCP服务器运行正常，可以开始使用其他工具！`,
+🎯 MCP服务器运行正常。${workspace ? "可以开始使用其他工具！" : "ApiPost 工作空间尚未就绪，请参见上述状态。"}`,
       },
     ],
   };
@@ -152,9 +154,7 @@ export const handleWorkspace: ToolHandler = async (args) => {
         workspaceText += `   🆔 ID: ${workspace.projectId}\n\n`;
         workspaceText += `🔒 安全模式: ${APIPOST_SECURITY_MODE}\n`;
       } else {
-        workspaceText += "❌ 工作空间未初始化\n";
-        workspaceText +=
-          "💡 请使用 apipost_workspace action:switch 切换到可用的工作空间\n\n";
+        workspaceText += `${workspaceStatusText()}\n\n`;
       }
 
       if (showAll) {
@@ -258,8 +258,7 @@ export const handleWorkspace: ToolHandler = async (args) => {
 
 // ============ apipost_create_folder ============
 export const handleCreateFolder: ToolHandler = async (args) => {
-  await ensureWorkspace();
-  const workspace = getCurrentWorkspace()!;
+  const workspace = await initWorkspace();
 
   if (!checkSecurityPermission("write")) {
     throw new Error("当前安全模式禁止创建操作");
@@ -292,8 +291,7 @@ export const handleCreateFolder: ToolHandler = async (args) => {
 
 // ============ apipost_smart_create ============
 export const handleSmartCreate: ToolHandler = async (args) => {
-  await ensureWorkspace();
-  const workspace = getCurrentWorkspace()!;
+  const workspace = await initWorkspace();
 
   if (!checkSecurityPermission("write")) {
     throw new Error(`🔒 安全模式 "${APIPOST_SECURITY_MODE}" 不允许创建操作。需要 "limited" 或 "full" 模式。`);
@@ -414,26 +412,6 @@ export const handleSmartCreate: ToolHandler = async (args) => {
   const bodyCount = body.length;
   const responseCount = responses.length;
 
-  // 尝试序列化 template 用于调试，捕获循环引用错误
-  try {
-    console.log('handleSmartCreate - template:', JSON.stringify(template, null, 2));
-  } catch (e) {
-    console.error('模板序列化失败（可能存在循环引用）:', (e as Error).message);
-    // 分别测试每个部分
-    try {
-      JSON.stringify(template.request);
-      console.log('✓ request 可序列化');
-    } catch {
-      console.error('✗ request 不可序列化');
-    }
-    try {
-      JSON.stringify(template.response);
-      console.log('✓ response 可序列化');
-    } catch {
-      console.error('✗ response 不可序列化');
-    }
-  }
-
   const result = await createApi(template);
 
   return {
@@ -446,8 +424,7 @@ export const handleSmartCreate: ToolHandler = async (args) => {
 
 // ============ apipost_list ============
 export const handleList: ToolHandler = async (args) => {
-  await ensureWorkspace();
-  const workspace = getCurrentWorkspace()!;
+  const workspace = await initWorkspace();
 
   interface ApiListItem {
     target_id: string;
@@ -626,8 +603,7 @@ export const handleListAll: ToolHandler = async (args) => {
 
 // ============ apipost_update ============
 export const handleUpdate: ToolHandler = async (args) => {
-  await ensureWorkspace();
-  const workspace = getCurrentWorkspace()!;
+  const workspace = await initWorkspace();
 
   if (!checkSecurityPermission("write")) {
     throw new Error("当前安全模式禁止更新操作");
@@ -827,8 +803,7 @@ export const handleUpdate: ToolHandler = async (args) => {
 
 // ============ apipost_detail ============
 export const handleDetail: ToolHandler = async (args) => {
-  await ensureWorkspace();
-  const workspace = getCurrentWorkspace()!;
+  const workspace = await initWorkspace();
 
   const targetId = args.target_id as string;
   if (!targetId) {
@@ -867,10 +842,6 @@ export const handleDetail: ToolHandler = async (args) => {
       }>;
     };
   };
-
-  // 调试：输出完整的 body 信息
-  console.log('=== handleDetail DEBUG ===');
-  console.log('Body 完整信息:', JSON.stringify(apiDetail.request?.body, null, 2));
 
   // 格式化接口详情
   let detailText = `📋 接口详情\n\n`;
@@ -1019,8 +990,7 @@ export const handleDetail: ToolHandler = async (args) => {
 
 // ============ apipost_delete ============
 export const handleDelete: ToolHandler = async (args) => {
-  await ensureWorkspace();
-  const workspace = getCurrentWorkspace()!;
+  const workspace = await initWorkspace();
 
   if (!checkSecurityPermission("delete")) {
     throw new Error("当前安全模式禁止删除操作");
@@ -1049,8 +1019,7 @@ export const handleDelete: ToolHandler = async (args) => {
 
 // ============ apipost_schema_to_types ============
 export const handleSchemaToTypes: ToolHandler = async (args) => {
-  await ensureWorkspace();
-  const workspace = getCurrentWorkspace()!;
+  const workspace = await initWorkspace();
 
   const targetId = args.target_id as string;
   if (!targetId) {

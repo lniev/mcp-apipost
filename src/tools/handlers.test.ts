@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// mock 工作空间模块，让 ensureWorkspace 不发起真实 HTTP
+// mock 工作空间模块，让 initWorkspace 不发起真实 HTTP
 vi.mock('../workspace/index.js', () => ({
   getCurrentWorkspace: vi.fn(),
   initWorkspace: vi.fn(),
-  isWorkspaceInitialized: vi.fn(() => true),
+  getWorkspaceState: vi.fn(() => "ready"),
   switchWorkspace: vi.fn()
 }));
 
@@ -32,7 +32,8 @@ import {
 } from '../api-client/index.js';
 import {
   getCurrentWorkspace,
-  isWorkspaceInitialized,
+  getWorkspaceState,
+  initWorkspace,
   switchWorkspace
 } from '../workspace/index.js';
 import {
@@ -52,7 +53,8 @@ const workspaceFixture = { teamId: 't1', teamName: 'Team1', projectId: 'p1', pro
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(isWorkspaceInitialized).mockReturnValue(true);
+  vi.mocked(getWorkspaceState).mockReturnValue("ready");
+  vi.mocked(initWorkspace).mockResolvedValue(workspaceFixture);
   vi.mocked(getCurrentWorkspace).mockReturnValue(workspaceFixture);
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
@@ -77,6 +79,21 @@ describe('handleWorkspace', () => {
 
     expect(res.content[0].text).toContain('Team1');
     expect(res.content[0].text).toContain('Proj1');
+  });
+
+  it('current 展示初始化中状态而不是要求用户切换', async () => {
+    vi.mocked(getCurrentWorkspace).mockReturnValue(null);
+    vi.mocked(getWorkspaceState).mockReturnValue('initializing');
+    const result = await handleWorkspace({ action: 'current' });
+    expect(result.content[0].text).toContain('工作空间正在初始化');
+    expect(result.content[0].text).not.toContain('action:switch');
+  });
+
+  it('current 展示失败后可以重试', async () => {
+    vi.mocked(getCurrentWorkspace).mockReturnValue(null);
+    vi.mocked(getWorkspaceState).mockReturnValue('failed');
+    const result = await handleWorkspace({ action: 'current' });
+    expect(result.content[0].text).toContain('下次调用将重试');
   });
 
   it('switch 调用 switchWorkspace 并展示结果', async () => {
